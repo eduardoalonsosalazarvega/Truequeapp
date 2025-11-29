@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model blocked_users {
+  id                                               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                                          String    @db.Uuid
+  blocked_user_id                                  String    @db.Uuid
+  created_at                                       DateTime? @default(now()) @db.Timestamptz(6)
+  profiles_blocked_users_blocked_user_idToprofiles profiles  @relation("blocked_users_blocked_user_idToprofiles", fields: [blocked_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_blocked_users_user_idToprofiles         profiles  @relation("blocked_users_user_idToprofiles", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, blocked_user_id])
+}
+
+model chat_participants {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chat_id      String    @db.Uuid
+  user_id      String    @db.Uuid
+  unread_count Int?      @default(0)
+  last_read_at DateTime? @default(now()) @db.Timestamptz(6)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  chats        chats     @relation(fields: [chat_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles     profiles  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([chat_id, user_id])
+  @@index([chat_id], map: "idx_chat_participants_chat_id")
+  @@index([user_id], map: "idx_chat_participants_user_id")
+}
+
+model chats {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  item_id           String              @db.Uuid
+  created_at        DateTime?           @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime?           @default(now()) @db.Timestamptz(6)
+  chat_participants chat_participants[]
+  items             items               @relation(fields: [item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  messages          messages[]
+
+  @@index([item_id], map: "idx_chats_item_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model exchange_requests {
+  id                                                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  from_user_id                                      String          @db.Uuid
+  to_user_id                                        String          @db.Uuid
+  offered_item_id                                   String          @db.Uuid
+  requested_item_id                                 String          @db.Uuid
+  status                                            String?         @default("pending")
+  message                                           String?
+  created_at                                        DateTime?       @default(now()) @db.Timestamptz(6)
+  updated_at                                        DateTime?       @default(now()) @db.Timestamptz(6)
+  completed_at                                      DateTime?       @db.Timestamptz(6)
+  profiles_exchange_requests_from_user_idToprofiles profiles        @relation("exchange_requests_from_user_idToprofiles", fields: [from_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  items_exchange_requests_offered_item_idToitems    items           @relation("exchange_requests_offered_item_idToitems", fields: [offered_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  items_exchange_requests_requested_item_idToitems  items           @relation("exchange_requests_requested_item_idToitems", fields: [requested_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_exchange_requests_to_user_idToprofiles   profiles        @relation("exchange_requests_to_user_idToprofiles", fields: [to_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  notifications                                     notifications[]
+  reviews                                           reviews[]
+
+  @@index([from_user_id], map: "idx_exchange_requests_from_user")
+  @@index([status], map: "idx_exchange_requests_status")
+  @@index([to_user_id], map: "idx_exchange_requests_to_user")
+}
+
+model item_likes {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String    @db.Uuid
+  item_id    String    @db.Uuid
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  items      items     @relation(fields: [item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles   profiles  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, item_id])
+  @@index([item_id], map: "idx_item_likes_item_id")
+  @@index([user_id], map: "idx_item_likes_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model items {
+  id                                                           String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                                                      String                   @db.Uuid
+  title                                                        String
+  description                                                  String
+  category                                                     String
+  condition                                                    String
+  images                                                       String[]                 @default([])
+  wanted_items                                                 String[]                 @default([])
+  location                                                     String?
+  lat                                                          Float?
+  lon                                                          Float?
+  geom                                                         Unsupported("geometry")?
+  price                                                        Decimal                  @db.Decimal(10, 2)
+  price_range                                                  String
+  is_featured                                                  Boolean?                 @default(false)
+  is_active                                                    Boolean?                 @default(true)
+  views_count                                                  Int?                     @default(0)
+  likes_count                                                  Int?                     @default(0)
+  created_at                                                   DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at                                                   DateTime?                @default(now()) @db.Timestamptz(6)
+  chats                                                        chats[]
+  exchange_requests_exchange_requests_offered_item_idToitems   exchange_requests[]      @relation("exchange_requests_offered_item_idToitems")
+  exchange_requests_exchange_requests_requested_item_idToitems exchange_requests[]      @relation("exchange_requests_requested_item_idToitems")
+  item_likes                                                   item_likes[]
+  profiles                                                     profiles                 @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  messages                                                     messages[]
+  notifications                                                notifications[]
+  reports                                                      reports[]
+
+  @@index([category], map: "idx_items_category")
+  @@index([created_at(sort: Desc)], map: "idx_items_created_at")
+  @@index([geom], map: "idx_items_geom", type: Gist)
+  @@index([is_active], map: "idx_items_is_active")
+  @@index([is_featured], map: "idx_items_is_featured")
+  @@index([price_range], map: "idx_items_price_range")
+  @@index([user_id], map: "idx_items_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model messages {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chat_id      String    @db.Uuid
+  sender_id    String    @db.Uuid
+  content      String
+  message_type String?   @default("text")
+  item_id      String?   @db.Uuid
+  is_read      Boolean?  @default(false)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  chats        chats     @relation(fields: [chat_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  items        items?    @relation(fields: [item_id], references: [id], onUpdate: NoAction)
+  profiles     profiles  @relation(fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([chat_id], map: "idx_messages_chat_id")
+  @@index([created_at(sort: Desc)], map: "idx_messages_created_at")
+  @@index([sender_id], map: "idx_messages_sender_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notifications {
+  id                                               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                                          String             @db.Uuid
+  type                                             String
+  title                                            String
+  message                                          String
+  is_read                                          Boolean?           @default(false)
+  related_user_id                                  String?            @db.Uuid
+  related_item_id                                  String?            @db.Uuid
+  related_exchange_id                              String?            @db.Uuid
+  created_at                                       DateTime?          @default(now()) @db.Timestamptz(6)
+  exchange_requests                                exchange_requests? @relation(fields: [related_exchange_id], references: [id], onUpdate: NoAction)
+  items                                            items?             @relation(fields: [related_item_id], references: [id], onUpdate: NoAction)
+  profiles_notifications_related_user_idToprofiles profiles?          @relation("notifications_related_user_idToprofiles", fields: [related_user_id], references: [id], onUpdate: NoAction)
+  profiles_notifications_user_idToprofiles         profiles           @relation("notifications_user_idToprofiles", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_notifications_created_at")
+  @@index([is_read], map: "idx_notifications_is_read")
+  @@index([user_id], map: "idx_notifications_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model profiles {
+  id                                                         String              @id @db.Uuid
+  email                                                      String              @unique
+  full_name                                                  String?
+  avatar_url                                                 String?
+  bio                                                        String?
+  location                                                   String?
+  phone                                                      String?
+  rating                                                     Decimal?            @default(0.0) @db.Decimal(3, 2)
+  total_reviews                                              Int?                @default(0)
+  total_exchanges                                            Int?                @default(0)
+  created_at                                                 DateTime?           @default(now()) @db.Timestamptz(6)
+  updated_at                                                 DateTime?           @default(now()) @db.Timestamptz(6)
+  blocked_users_blocked_users_blocked_user_idToprofiles      blocked_users[]     @relation("blocked_users_blocked_user_idToprofiles")
+  blocked_users_blocked_users_user_idToprofiles              blocked_users[]     @relation("blocked_users_user_idToprofiles")
+  chat_participants                                          chat_participants[]
+  exchange_requests_exchange_requests_from_user_idToprofiles exchange_requests[] @relation("exchange_requests_from_user_idToprofiles")
+  exchange_requests_exchange_requests_to_user_idToprofiles   exchange_requests[] @relation("exchange_requests_to_user_idToprofiles")
+  item_likes                                                 item_likes[]
+  items                                                      items[]
+  messages                                                   messages[]
+  notifications_notifications_related_user_idToprofiles      notifications[]     @relation("notifications_related_user_idToprofiles")
+  notifications_notifications_user_idToprofiles              notifications[]     @relation("notifications_user_idToprofiles")
+  users                                                      users               @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reports_reports_reported_user_idToprofiles                 reports[]           @relation("reports_reported_user_idToprofiles")
+  reports_reports_reporter_idToprofiles                      reports[]           @relation("reports_reporter_idToprofiles")
+  reviews_reviews_reviewed_idToprofiles                      reviews[]           @relation("reviews_reviewed_idToprofiles")
+  reviews_reviews_reviewer_idToprofiles                      reviews[]           @relation("reviews_reviewer_idToprofiles")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model reports {
+  id                                          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporter_id                                 String    @db.Uuid
+  reported_user_id                            String?   @db.Uuid
+  reported_item_id                            String?   @db.Uuid
+  reason                                      String
+  description                                 String?
+  status                                      String?   @default("pending")
+  created_at                                  DateTime? @default(now()) @db.Timestamptz(6)
+  resolved_at                                 DateTime? @db.Timestamptz(6)
+  items                                       items?    @relation(fields: [reported_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_reports_reported_user_idToprofiles profiles? @relation("reports_reported_user_idToprofiles", fields: [reported_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_reports_reporter_idToprofiles      profiles  @relation("reports_reporter_idToprofiles", fields: [reporter_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model reviews {
+  id                                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchange_id                            String            @db.Uuid
+  reviewer_id                            String            @db.Uuid
+  reviewed_id                            String            @db.Uuid
+  rating                                 Int
+  comment                                String?
+  created_at                             DateTime?         @default(now()) @db.Timestamptz(6)
+  exchange_requests                      exchange_requests @relation(fields: [exchange_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_reviews_reviewed_idToprofiles profiles          @relation("reviews_reviewed_idToprofiles", fields: [reviewed_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_reviews_reviewer_idToprofiles profiles          @relation("reviews_reviewer_idToprofiles", fields: [reviewer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([exchange_id, reviewer_id])
+  @@index([reviewed_id], map: "idx_reviews_reviewed_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
+}
+
+model users {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String    @unique
+  password_hash String
+  created_at    DateTime? @default(now()) @db.Timestamptz(6)
+  profiles      profiles?
+}

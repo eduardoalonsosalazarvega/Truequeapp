@@ -1,0 +1,22 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn.lock
+pnpm-lock.yaml
+
+# Builds
+dist/
+build/
+
+# Environment
+.env
+.env.local
+.env.development
+.env.production
+
+# VSCode
+.vscode/
+
+# Logs
+logs/
+*.log
