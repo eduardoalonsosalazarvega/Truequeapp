@@ -63,4 +63,32 @@ async findAll(@Query() filters: FilterItemsDto) {
     const userId = req.user.userId;
     return this.itemsService.remove(id, userId);
   }
+
+ // 🔹 Marcar item como favorito
+  // POST /items/:id/like
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/like')
+  async like(@Param('id') itemId: string, @Req() req: any) {
+    const userId = req.user.userId;
+    return this.itemsService.likeItem(userId, itemId);
+  }
+
+// 🔹 Quitar item de favoritos
+  // DELETE /items/:id/like
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/like')
+  async unlike(@Param('id') itemId: string, @Req() req: any) {
+    const userId = req.user.userId;
+    return this.itemsService.unlikeItem(userId, itemId);
+  }
+
+  // 🔹 Ver mis items favoritos
+  // GET /items/favorites/mine
+  @UseGuards(JwtAuthGuard)
+  @Get('favorites/mine')
+  async myFavorites(@Req() req: any) {
+    const userId = req.user.userId;
+    return this.itemsService.getMyFavorites(userId);
+  }
+
 }

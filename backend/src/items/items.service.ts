@@ -238,4 +238,101 @@ async findAll(filters: FilterItemsDto) {
 
     return { message: 'Item eliminado correctamente' };
   }
+
+  // src/items/items.service.ts (al final de la clase ItemsService)
+
+  // ------------------------------------
+  // MARCAR COMO FAVORITO
+  // ------------------------------------
+  async likeItem(userId: string, itemId: string) {
+    if (!userId) {
+      throw new BadRequestException('userId no puede ser undefined');
+    }
+
+    // 1) Verificar que el item exista y esté activo
+    const item = await this.prisma.items.findUnique({
+      where: { id: itemId },
+    });
+
+    if (!item || !item.is_active) {
+      throw new NotFoundException('Item no encontrado o inactivo');
+    }
+
+    // 2) Crear relación en item_likes (si ya existe, ignoramos el error)
+    try {
+      const like = await this.prisma.item_likes.create({
+        data: {
+          user_id: userId,
+          item_id: itemId,
+        },
+      });
+
+      // El trigger en la BD ya actualiza likes_count
+      return {
+        message: 'Item añadido a favoritos',
+        like,
+      };
+    } catch (error: any) {
+      // Código de error por unique constraint (ya estaba likeado)
+      if (error.code === 'P2002') {
+        return {
+          message: 'El item ya estaba en favoritos',
+        };
+      }
+      throw error;
+    }
+  }
+
+  // ------------------------------------
+  // QUITAR DE FAVORITOS
+  // ------------------------------------
+  async unlikeItem(userId: string, itemId: string) {
+    if (!userId) {
+      throw new BadRequestException('userId no puede ser undefined');
+    }
+
+    // Intentar borrar la relación; si no existe, no pasa nada grave
+    try {
+      await this.prisma.item_likes.delete({
+        where: {
+          user_id_item_id: {
+            user_id: userId,
+            item_id: itemId,
+          },
+        },
+      });
+    } catch (error: any) {
+      // Si no existía, simplemente devolvemos un mensaje genérico
+      return {
+        message: 'El item ya no estaba en favoritos (o nunca lo estuvo)',
+      };
+    }
+
+    return {
+      message: 'Item removido de favoritos',
+    };
+  }
+
+  // ------------------------------------
+  // OBTENER MIS FAVORITOS
+  // ------------------------------------
+  async getMyFavorites(userId: string) {
+    if (!userId) {
+      throw new BadRequestException('userId no puede ser undefined');
+    }
+
+    // Traemos los items asociados a item_likes del usuario
+    const favorites = await this.prisma.item_likes.findMany({
+      where: {
+        user_id: userId,
+      },
+      include: {
+        items: true, // 👈 nos trae el item completo
+      },
+    });
+
+    // Opcional: devolver solo el item, no el registro de like
+    return favorites.map((fav) => fav.items);
+  }
+
 }
